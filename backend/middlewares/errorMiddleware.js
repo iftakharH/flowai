@@ -17,12 +17,11 @@ const errorHandler = (err, req, res, next) => {
     console.error(`FlowAI API ${req.method} ${req.originalUrl}:`, err);
   }
 
+  // Stack traces are logged server-side for 5xx errors and never returned
+  // to clients, regardless of NODE_ENV.
   res.status(statusCode).json({
     message,
     ...(err.code ? { code: err.code } : {}),
-    // Only expose stack traces in explicit local development. On hosted
-    // environments (where NODE_ENV may be unset) never leak internals.
-    stack: process.env.NODE_ENV === 'development' ? err.stack : null,
   });
 };
 
