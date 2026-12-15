@@ -20,7 +20,9 @@ const errorHandler = (err, req, res, next) => {
   res.status(statusCode).json({
     message,
     ...(err.code ? { code: err.code } : {}),
-    stack: process.env.NODE_ENV === 'production' ? null : err.stack,
+    // Only expose stack traces in explicit local development. On hosted
+    // environments (where NODE_ENV may be unset) never leak internals.
+    stack: process.env.NODE_ENV === 'development' ? err.stack : null,
   });
 };
 
