@@ -5,6 +5,7 @@ import {
   createUserWithEmailAndPassword,
   signInWithPopup,
   updateProfile,
+  sendPasswordResetEmail,
   signOut,
 } from 'firebase/auth';
 import { auth, googleProvider } from '../lib/firebase';
@@ -72,6 +73,7 @@ export const AuthProvider = ({ children }) => {
       return credentials;
     },
     signInWithGoogle: async () => signInWithPopup(auth, googleProvider),
+    resetPassword: (email) => sendPasswordResetEmail(auth, email),
     logout: () => signOut(auth),
   }), [user, loading]);
 

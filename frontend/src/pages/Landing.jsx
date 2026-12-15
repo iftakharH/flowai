@@ -55,7 +55,7 @@ const Landing = () => {
       <section id="faq" className="landing-section faq-section"><div className="landing-section-head"><p className="eyebrow">Questions, answered</p><h2>A little clarity before you begin.</h2></div><div className="faq-list">{faqs.map(([question, answer], index) => <div key={question} className="faq-item"><button type="button" onClick={() => setOpenFaq(openFaq === index ? -1 : index)}><span>{question}</span><ChevronDown size={17} className={openFaq === index ? 'rotate-180' : ''} /></button>{openFaq === index && <p>{answer}</p>}</div>)}</div></section>
 
       <section className="landing-final"><p className="eyebrow">Your money, in plain view</p><h2>Make room for the month ahead.</h2><Link to="/register" className="button-primary">Create your free view <ArrowRight size={16} /></Link></section>
-      <footer className="landing-footer"><span>FlowAI</span><span>Private financial clarity for everyday decisions.</span><span>© 2026 FlowAI</span></footer>
+      <footer className="landing-footer"><span>FlowAI</span><span>Private financial clarity for everyday decisions.</span><span><Link to="/privacy">Privacy</Link> · <Link to="/terms">Terms</Link> · © 2026 FlowAI</span></footer>
     </main>
   );
 };

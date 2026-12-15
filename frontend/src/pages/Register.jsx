@@ -156,6 +156,9 @@ const Register = () => {
           <p className="auth-footer">
             Already have an account? <Link to="/login">Sign in</Link>
           </p>
+          <p className="auth-footer" style={{ marginTop: '0.5rem' }}>
+            By creating an account, you agree to our <Link to="/terms">Terms</Link> and <Link to="/privacy">Privacy Policy</Link>.
+          </p>
         </div>
       </section>
     </div>

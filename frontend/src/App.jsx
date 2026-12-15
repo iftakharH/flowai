@@ -30,6 +30,9 @@ const Admin = lazy(() => import('./pages/Admin'));
 const Accounts = lazy(() => import('./pages/Accounts'));
 const Subscriptions = lazy(() => import('./pages/Subscriptions'));
 const Onboarding = lazy(() => import('./pages/Onboarding'));
+const Privacy = lazy(() => import('./pages/Privacy'));
+const Terms = lazy(() => import('./pages/Terms'));
+const NotFound = lazy(() => import('./pages/NotFound'));
 
 // ─── Loading Screen ─────────────────────────────────────────────────────────
 const LoadingScreen = () => (
@@ -58,10 +61,11 @@ function AnimatedRoutes() {
     return <LoadingScreen />;
   }
 
+  const publicPaths = ['/onboarding', '/privacy', '/terms'];
   if (
     isSignedIn
     && settings.onboardingCompleted === false
-    && location.pathname !== '/onboarding'
+    && !publicPaths.includes(location.pathname)
   ) {
     return <Navigate to="/onboarding" replace />;
   }
@@ -77,6 +81,8 @@ function AnimatedRoutes() {
           path="/register"
           element={isSignedIn ? <Navigate to="/" replace /> : <PageWrapper><Register /></PageWrapper>}
         />
+        <Route path="/privacy" element={<PageWrapper><Privacy /></PageWrapper>} />
+        <Route path="/terms" element={<PageWrapper><Terms /></PageWrapper>} />
 
         <Route path="/onboarding" element={<ProtectedRoute><PageWrapper><Onboarding /></PageWrapper></ProtectedRoute>} />
 
@@ -99,7 +105,7 @@ function AnimatedRoutes() {
         <Route path="/admin" element={<ProtectedRoute><PageWrapper><Admin /></PageWrapper></ProtectedRoute>} />
         <Route path="/accounts" element={<ProtectedRoute><PageWrapper><Accounts /></PageWrapper></ProtectedRoute>} />
 
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<PageWrapper><NotFound /></PageWrapper>} />
       </Routes>
     </Suspense>
   );
