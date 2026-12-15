@@ -5,11 +5,18 @@ const getStripe = () => {
   return require('stripe')(process.env.STRIPE_SECRET_KEY);
 };
 
+const isBillingConfigured = () => Boolean(
+  process.env.STRIPE_SECRET_KEY
+  && process.env.STRIPE_PRICE_PRO_MONTHLY
+  && process.env.STRIPE_PRICE_PRO_YEARLY
+);
+
 const requireStripe = () => {
   const stripe = getStripe();
   if (!stripe) {
     const error = new Error('Stripe is not configured. Add STRIPE_SECRET_KEY to enable billing.');
     error.status = 503;
+    error.code = 'BILLING_NOT_CONFIGURED';
     throw error;
   }
   return stripe;
@@ -22,6 +29,7 @@ const getPriceId = (interval) => {
   if (!priceId) {
     const error = new Error('The selected Pro price is not configured.');
     error.status = 503;
+    error.code = 'BILLING_NOT_CONFIGURED';
     throw error;
   }
   return priceId;
@@ -82,6 +90,7 @@ const updateSubscriptionFromEvent = async (event) => {
 module.exports = {
   getStripe,
   requireStripe,
+  isBillingConfigured,
   createCheckoutSession,
   createPortalSession,
   updateSubscriptionFromEvent,

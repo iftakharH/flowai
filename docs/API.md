@@ -47,6 +47,7 @@ All protected endpoints use `Authorization: Bearer <Firebase ID token>`.
 - `GET|POST /api/goals`
 - `PUT|DELETE /api/goals/:id`
 - `GET /api/reports/monthly?month=YYYY-MM`
+- `GET /api/billing/status` (returns whether Stripe checkout is configured)
 - `GET /api/billing/subscription`
 - `POST /api/billing/checkout`
 - `POST /api/billing/portal`

@@ -2,8 +2,13 @@ const {
   createCheckoutSession,
   createPortalSession,
   getStripe,
+  isBillingConfigured,
   updateSubscriptionFromEvent,
 } = require('../services/billingService.js');
+
+const getBillingStatus = (req, res) => {
+  res.json({ configured: isBillingConfigured() });
+};
 
 const startCheckout = async (req, res, next) => {
   try {
@@ -46,4 +51,4 @@ const handleWebhook = async (req, res) => {
   }
 };
 
-module.exports = { startCheckout, openPortal, getSubscription, handleWebhook };
+module.exports = { getBillingStatus, startCheckout, openPortal, getSubscription, handleWebhook };
