@@ -10,6 +10,7 @@ const {
   deleteCategory,
   downloadData,
   eraseData,
+  eraseAccount,
 } = require('../controllers/settingsController.js');
 
 const router = express.Router();
@@ -19,5 +20,6 @@ router.post('/categories', validate(categorySchema), createCategory);
 router.delete('/categories/:name', deleteCategory);
 router.get('/export', downloadData);
 router.delete('/data', eraseData);
+router.delete('/account', eraseAccount);
 
 module.exports = router;

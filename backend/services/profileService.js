@@ -1,6 +1,9 @@
 const UserProfile = require('../models/UserProfile.js');
 const Transaction = require('../models/Transaction.js');
 const Budget = require('../models/Budget.js');
+const Goal = require('../models/Goal.js');
+const Account = require('../models/Account.js');
+const { initializeFirebaseAdmin } = require('../config/firebaseAdmin.js');
 
 const adminEmails = () => (process.env.ADMIN_EMAILS || '')
   .split(',')
@@ -104,6 +107,37 @@ const deleteUserData = async (userId) => {
   ]);
 };
 
+// Permanently deletes the sign-in account and every record linked to it.
+// The Firebase user is removed first so a failure can never leave someone
+// logged in to an empty account; if sign-in removal fails nothing else is
+// touched.
+const deleteAccount = async (userId) => {
+  try {
+    await initializeFirebaseAdmin().deleteUser(userId);
+  } catch (error) {
+    // Already gone from Firebase is fine; anything else aborts the deletion.
+    if (error?.code !== 'auth/user-not-found') {
+      throw error;
+    }
+  }
+
+  const [transactions, budgets, goals, accounts, profiles] = await Promise.all([
+    Transaction.deleteMany({ user: userId }),
+    Budget.deleteMany({ user: userId }),
+    Goal.deleteMany({ user: userId }),
+    Account.deleteMany({ user: userId }),
+    UserProfile.deleteMany({ firebaseUid: userId }),
+  ]);
+
+  return {
+    transactions: transactions.deletedCount,
+    budgets: budgets.deletedCount,
+    goals: goals.deletedCount,
+    accounts: accounts.deletedCount,
+    profiles: profiles.deletedCount,
+  };
+};
+
 module.exports = {
   getOrCreateProfile,
   publicProfile,
@@ -112,4 +146,5 @@ module.exports = {
   removeCategory,
   exportUserData,
   deleteUserData,
+  deleteAccount,
 };

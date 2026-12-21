@@ -5,6 +5,7 @@ const {
   removeCategory,
   exportUserData,
   deleteUserData,
+  deleteAccount,
 } = require('../services/profileService.js');
 
 const getSettings = async (req, res) => {
@@ -64,4 +65,21 @@ const eraseData = async (req, res, next) => {
   }
 };
 
-module.exports = { getSettings, saveSettings, createCategory, deleteCategory, downloadData, eraseData };
+const eraseAccount = async (req, res, next) => {
+  try {
+    const removed = await deleteAccount(req.user._id);
+    res.json({ message: 'Your account and all of its data have been deleted.', removed });
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = {
+  getSettings,
+  saveSettings,
+  createCategory,
+  deleteCategory,
+  downloadData,
+  eraseData,
+  eraseAccount,
+};

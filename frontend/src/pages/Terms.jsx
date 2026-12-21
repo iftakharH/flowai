@@ -80,9 +80,9 @@ const Terms = () => (
 
     <LegalSection title="Termination">
       <p>
-        You may stop using FlowAI at any time and ask for your account to be deleted. We may
-        suspend or remove accounts that violate these terms or put the service or its users at
-        risk.
+        You may stop using FlowAI at any time and delete your account yourself from Settings
+        (Delete account), which removes your sign-in and stored data. We may suspend or remove
+        accounts that violate these terms or put the service or its users at risk.
       </p>
     </LegalSection>
 

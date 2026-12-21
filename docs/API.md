@@ -16,6 +16,7 @@ All protected endpoints use `Authorization: Bearer <Firebase ID token>`.
 - `DELETE /api/settings/categories/:name`
 - `GET /api/settings/export?format=json|csv`
 - `DELETE /api/settings/data`
+- `DELETE /api/settings/account` (permanently deletes the sign-in and all user data)
 
 ## Activation
 

@@ -68,8 +68,9 @@ const Privacy = () => (
     <LegalSection title="Retention and deletion">
       <p>
         Your data stays while your account exists. You can download a copy at any time from
-        Settings using Export JSON or Export CSV. To request deletion of your account and
-        stored data, open a request at{' '}
+        Settings using Export JSON or Export CSV. You can permanently delete your account and
+        every stored transaction, budget, goal, account, and setting yourself at any time:
+        Settings {'\u2192'} Delete account. You may also open a request at{' '}
         <a href={SUPPORT_URL} className="underline" target="_blank" rel="noreferrer">
           github.com/iftakharH/flowai/issues
         </a>{' '}
