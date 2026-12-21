@@ -1,84 +1,88 @@
-# FlowAI
+# FlowAI — Frontend
 
-FlowAI is a personal finance app: log income and expenses, set monthly budgets,
-and get AI-style insights (burn rate, projections, and a purchase simulator).
+React 19 + Vite 8 + Tailwind CSS 4 single-page app for FlowAI. The root
+[README](../README.md) covers the whole product; this file covers the web client only.
 
-## Structure
-
-```
-backend/    Express 5 API (CommonJS) + MongoDB (Mongoose)
-frontend/   React 19 + Vite + Tailwind CSS 4
-```
-
-## How auth works
-
-FlowAI uses **Firebase Authentication as the only identity provider**.
-
-1. The frontend signs users in with Firebase (email/password or Google) via `src/context/AuthContext.jsx`.
-2. `src/components/ApiProvider.jsx` attaches the Firebase ID token as `Authorization: Bearer <token>` on every request.
-3. The backend verifies that token with Firebase Admin (`backend/middlewares/authMiddleware.js`) and scopes all data to `req.user._id` (the Firebase UID).
-
-There is no separate email/password store on the server — MongoDB holds transactions and budgets only.
-
-## Getting started
-
-### Backend
+## Run locally
 
 ```bash
-cd backend
-npm install
-cp .env.example .env   # then fill in the values
-npm run dev            # nodemon
+npm ci
+cp .env.example .env.local   # fill in the Firebase web config
+npm run dev                  # http://localhost:5174
 ```
 
-Required env vars:
+The API base URL is read from `VITE_API_URL`. Both `https://host` and `https://host/api`
+are accepted and normalised in `src/services/api.js`.
+
+### Environment variables
 
 | Variable | Purpose |
 | --- | --- |
-| `PORT` | API port (default `5000`) |
-| `MONGO_URI` | MongoDB connection string |
-| `NODE_ENV` | `development` \| `production` |
-| `FIREBASE_PROJECT_ID` | Firebase Admin service account |
-| `FIREBASE_CLIENT_EMAIL` | Firebase Admin service account |
-| `FIREBASE_PRIVATE_KEY` | Firebase Admin service account (keep the `\n` escapes) |
+| `VITE_API_URL` | API base URL (`http://localhost:5000/api` locally) |
+| `VITE_FIREBASE_API_KEY` | Firebase web API key |
+| `VITE_FIREBASE_AUTH_DOMAIN` | Firebase auth domain |
+| `VITE_FIREBASE_PROJECT_ID` | Firebase project ID |
+| `VITE_FIREBASE_STORAGE_BUCKET` | Firebase storage bucket |
+| `VITE_FIREBASE_MESSAGING_SENDER_ID` | Firebase sender ID |
+| `VITE_FIREBASE_APP_ID` | Firebase app ID |
 
-Alternatively set `FIREBASE_SERVICE_ACCOUNT_JSON` to the whole service-account JSON.
+## Scripts
 
-### Frontend
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Vite dev server |
+| `npm run build` | Production build to `dist/` |
+| `npm run preview` | Serve the production build locally |
+| `npm run lint` | ESLint (flat config, react-hooks rules) |
+| `npm test` | Node test runner for currency and date utilities |
 
-```bash
-cd frontend
-npm install
-cp .env.example .env.local   # then fill in the values
-npm run dev
+## How auth works
+
+1. `src/context/AuthContext.jsx` signs users in with Firebase (email/password or Google),
+   exposes `resetPassword`, and keeps a session token cache while auth state settles.
+2. `src/components/ApiProvider.jsx` attaches `Authorization: Bearer <token>` from
+   `user.getIdToken()` — cached, refreshed automatically near expiry, and force-refreshed
+   once after a `401`.
+3. `src/components/ProtectedRoute.jsx` guards authenticated pages. `App.jsx` waits for auth
+   and the user's settings before routing, so new accounts go straight to `/onboarding`.
+4. `src/context/SettingsContext.jsx` loads `/settings` per signed-in user and applies theme,
+   accent, currency, and locale to `<html data-*>` attributes used by the CSS tokens.
+
+## Structure
+
+```text
+src/
+├── components/     AppLayout, ProGate, CSVModal, AffordabilityWidget, LegalPage, UI primitives
+├── config/         plans.js (Free/Pro copy)
+├── context/        AuthContext, SettingsContext, hooks
+├── lib/            firebase.js (client SDK init)
+├── pages/          Landing, Login, Register, Onboarding, Dashboard, Transactions, Budget,
+│                   Goals, Accounts, Subscriptions, Reports, Settings, Admin, Privacy,
+│                   Terms, NotFound
+├── services/       api.js (axios instance)
+└── utils/          format.js (currency, compact), date.js (UTC-safe date-only helpers)
 ```
 
-Required env vars: `VITE_API_URL`, `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`,
-`VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`,
-`VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`.
+Authenticated pages and charts are lazy-loaded so the landing and login pages stay light.
+`vercel.json` rewrites unknown paths to `/index.html` for client-side routing.
 
-The API base URL is normalized, so both `https://host` and `https://host/api` work.
+## UI notes
 
-## API
+- Design tokens live in `src/index.css` (`--ink`, `--paper`, `--surface*`, `--sage-*`,
+  `--muted`); dark mode is driven by `data-theme="dark"`.
+- Interactive charts use Recharts: dashboard 7-day area flow, 6-month bars + net line,
+  spending-mix and report category donuts, and a report spending-pace chart.
+- Motion utilities (fade-up page transitions, card lifts, count-up numbers, loading orbit,
+  toast styling, 404 animation) are grouped at the end of `src/index.css` and respect
+  `prefers-reduced-motion`.
+- Toasts use `react-hot-toast`; every write action reports success or a friendly error.
+- Currency and date formatting live in `src/utils/`; dates are displayed in UTC because
+  transaction dates are stored as UTC midnight for the chosen calendar day.
 
-All routes are protected by the Firebase ID token.
+## Quality gates
 
-| Method | Path | Description |
-| --- | --- | --- |
-| `GET` | `/api/health` | Health check |
-| `GET` | `/api/auth/me` | Returns the verified Firebase identity |
-| `GET` `POST` | `/api/transactions` | List (filter/paginate) and create |
-| `PUT` `DELETE` | `/api/transactions/:id` | Update / delete |
-| `POST` | `/api/transactions/csv/preview` | Upload a CSV, get columns + rows |
-| `POST` | `/api/transactions/csv/import` | Import mapped rows |
-| `GET` `POST` | `/api/budgets` | List and create/update budgets |
-| `DELETE` | `/api/budgets/:id` | Delete a budget |
-| `GET` | `/api/insights/summary` | Totals, balance, month-to-date |
-| `GET` | `/api/insights/budget-status` | Budgets vs. month-to-date spend |
-| `POST` | `/api/insights/affordability` | "Can I afford this?" simulation |
+```bash
+npm run lint && npm test && npm run build
+```
 
-## Security note
-
-`backend/.env` and `frontend/.env.local` are gitignored. Never commit real
-credentials. If a secret is ever committed, rotate it in the provider — removing
-the file later does not remove it from git history.
+CI runs the same commands on every push and pull request.

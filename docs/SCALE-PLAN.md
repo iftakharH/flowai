@@ -1,7 +1,8 @@
 # FlowAI Scale Plan
 
 Status: in progress
-Date: October 2026
+Started: October 2026
+Last updated: December 22, 2026
 
 ## Progress log
 
@@ -32,6 +33,46 @@ Date: October 2026
 - Added a real FlowAI favicon, PWA icons, shortcuts, and corrected SEO metadata.
 - Added `docs/MONETIZATION-ASSESSMENT.md` with the honest pay-readiness review.
 - Added 11 backend tests.
+
+### November–December 2026
+
+- Fixed production sign-in: migrated Firebase Admin usage to the `firebase-admin` v14
+  modular API and made token verification work without a service account (verify-only
+  fallback when credentials are absent or malformed). Account deletion still uses the
+  service account.
+- Removed the per-request forced Firebase token refresh; requests now reuse the cached
+  token and only force-refresh after a `401`.
+- Rotated every credential that had been exposed in the public repo history, scrubbed
+  the leaked env file from all refs, and added `.dockerignore` files so env files never
+  enter images.
+- Hardened the API: no stack traces in responses, `NODE_ENV=production` on Render,
+  401 vs 503 error mapping for auth failures, removed unused `jsonwebtoken` dependency.
+- Added password reset (Firebase reset email with enumeration-safe confirmation).
+- Added `/privacy` and `/terms` pages, linked from landing, login, and register.
+- Added self-serve account deletion in Settings → Danger zone (deletes the Firebase
+  sign-in plus transactions, budgets, goals, accounts, and profile) and updated legal pages.
+- Added `GET /api/billing/status` and graceful "Pro is not open yet" states in `ProGate`
+  and Settings instead of dead checkout buttons.
+- Fixed the real 404 page (unknown routes render an animated 404 instead of redirecting).
+- Added the settings loading gate so new accounts route straight to onboarding without
+  a dashboard flash or stray overview request.
+- Added `.github/workflows/keepalive.yml` — pings `/api/health` every 10 minutes to keep
+  the free Render instance warm.
+- Made all insight and report date windows timezone-correct: the browser sends its local
+  `today` (`YYYY-MM-DD`), the server computes UTC calendar ranges, and month totals now
+  have proper `[start, end)` bounds. Fixed UTC-safe date-only display across transactions,
+  goals, and subscriptions.
+- Rebuilt the dashboard and reports with interactive charts: 7-day area flow, 6-month
+  bars + net line, tooltip with Income / Spent / Net, monthly spending-mix donut, report
+  category donut, cumulative spending-pace chart, month-over-month deltas, and
+  previous/next month navigation.
+- Finished the Pro surfaces: goal saved-amount updates with monthly pace math, account
+  linking from the transaction form (live computed balances), account deletion, and
+  inline delete confirmation on transactions.
+- Added motion and feedback polish: page transitions, count-up numbers, animated loading
+  screen, themed toasts, hover feedback, focus rings, and `prefers-reduced-motion` support.
+- Test coverage grew to 17 backend tests (including date-window/month-boundary tests) and
+  5 frontend tests (currency and date utilities); CI runs all gates on every push.
 
 ## 1. What FlowAI already has
 

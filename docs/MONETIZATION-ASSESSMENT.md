@@ -27,8 +27,8 @@ The shortest path to a real paid product is not more dashboard polish. It is:
 | Core value | 6/10 | Safe-to-Spend, weekly recap, subscriptions, reports |
 | Data capture | 3/10 | Manual and CSV only; no bank, receipt, or email ingestion |
 | Retention loop | 5/10 | Weekly recap exists; no push, email, or daily reminder yet |
-| Trust and compliance | 4/10 | Secure auth, but no privacy page, terms, or trust center |
-| Billing readiness | 3/10 | Stripe code exists; checkout is not configured or tested live |
+| Trust and compliance | 6/10 | Privacy, Terms, export, and self-serve account deletion shipped Dec 2026; no security page or support SLA yet |
+| Billing readiness | 4/10 | Stripe flow is code-complete with a status endpoint and honest "not open yet" UI; live keys, webhook, and checkout still untested |
 | Distribution and GTM | 2/10 | No SEO tools, referral loop, analytics, or launch assets yet |
 | Technical foundation | 7/10 | 145 KB initial JS, cached overview, tests, responsive, accessible |
 | Overall pay-readiness | **4.5/10** | Good MVP, not yet a business |
@@ -185,3 +185,37 @@ Yes, if the next work is data capture, reminders, trust, and distribution. No, i
 next work is another dashboard section. The product is roughly **60% of the way to a
 credible paid product**. The remaining 40% is not visual polish; it is the unglamorous
 work that makes a finance habit stick.
+
+## Update — December 2026
+
+The October assessment above is kept as written; this section records what changed since.
+
+**Shipped since the assessment** (details in `docs/SCALE-PLAN.md` and `CHANGELOG.md`):
+
+- Trust and ownership: password reset, `/privacy`, `/terms`, one-click JSON/CSV export,
+  and self-serve account deletion that removes the Firebase sign-in and all user records.
+- Honest billing states: `GET /api/billing/status` drives "Pro upgrades are coming soon"
+  in the UI instead of a checkout that returns 503. Checkout, portal, and webhook code are
+  ready for Stripe keys and price IDs.
+- Correctness and polish: timezone-correct month/week/day windows, interactive dashboard
+  and report charts (area flow, bar + net line, spending-mix and category donuts,
+  cumulative spending pace, month-over-month deltas), UTC-safe date display, and motion,
+  loading, toast, and 404 polish.
+- Reliability and security: Firebase Admin v14 fix (auth outage in production resolved),
+  cached-token requests, no stack traces in responses, rotated leaked credentials, and a
+  scheduled keep-alive ping for the free Render instance.
+
+**Still blocking a paid launch (unchanged):**
+
+1. Configure and live-test Stripe: secret key, webhook secret, monthly/yearly price IDs,
+   checkout, cancellation, refunds, and failed-payment handling.
+2. Confirm password-reset emails arrive by sending one to a real inbox and customising the
+   Firebase Auth reset template in the Firebase console.
+3. Reminders and a repeat-use loop (weekly recap is still in-app only).
+4. Funnel analytics and a support channel beyond GitHub Issues.
+5. Data capture beyond manual/CSV entry; bank sync remains the mass-market blocker.
+
+**Would anyone pay today?** The answer is the same as in October: a narrow privacy-first
+audience might pay $3–$5/month once billing is actually enabled. Pro features are currently
+gated and unbuyable, so the next monetisation step is configuration and validation, not
+more features.
