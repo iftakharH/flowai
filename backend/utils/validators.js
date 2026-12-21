@@ -52,6 +52,8 @@ const onboardingSchema = z.object({
     message: 'Choose what you want to improve',
   }),
   monthlyIncome: z.number().positive({ message: 'Income must be greater than zero' }).max(1000000000),
+  // Client's local calendar date ("YYYY-MM-DD") used for month/day windows.
+  today: z.string().optional(),
   firstExpense: z.object({
     amount: z.number().positive({ message: 'Amount must be greater than zero' }),
     category: z.string().min(1).max(60),

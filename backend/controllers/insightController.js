@@ -8,20 +8,26 @@ const {
 const { detectRecurring, detectAnomalies, forecast } = require('../services/smartService.js');
 const { getTransactions } = require('../services/transactionService.js');
 const cache = require('../utils/cache.js');
+const { parseDateOnly, toDateOnlyString } = require('../utils/dates.js');
 
 const OVERVIEW_TTL_MS = 30000;
+
+// `today` comes from the browser as "YYYY-MM-DD" (the user's local date).
+// Missing or invalid values fall back to the server's UTC date.
+const resolveToday = (value) => parseDateOnly(value);
 
 const fetchOverview = async (req, res, next) => {
   try {
     const userId = req.user._id;
-    const cacheKey = `user:${userId}:overview`;
+    const today = resolveToday(req.query.today);
+    const cacheKey = `user:${userId}:overview:${toDateOnlyString(today)}`;
     const cached = cache.get(cacheKey);
     if (cached) return res.json(cached);
 
     const [summary, weekly, flow, recent] = await Promise.all([
-      getSummary(userId),
-      getWeeklyRecap(userId),
-      getFlowSeries(userId),
+      getSummary(userId, today),
+      getWeeklyRecap(userId, today),
+      getFlowSeries(userId, today),
       getTransactions(userId, { limit: 5, page: 1 }),
     ]);
 
@@ -52,8 +58,7 @@ const fetchOverview = async (req, res, next) => {
 
 const fetchSummary = async (req, res, next) => {
   try {
-    const summary = await getSummary(req.user._id);
-    res.json(summary);
+    res.json(await getSummary(req.user._id, resolveToday(req.query.today)));
   } catch (error) {
     next(error);
   }
@@ -61,8 +66,7 @@ const fetchSummary = async (req, res, next) => {
 
 const fetchFlowSeries = async (req, res, next) => {
   try {
-    const series = await getFlowSeries(req.user._id);
-    res.json(series);
+    res.json(await getFlowSeries(req.user._id, resolveToday(req.query.today)));
   } catch (error) {
     next(error);
   }
@@ -70,8 +74,7 @@ const fetchFlowSeries = async (req, res, next) => {
 
 const fetchBudgetStatus = async (req, res, next) => {
   try {
-    const status = await getBudgetStatus(req.user._id);
-    res.json(status);
+    res.json(await getBudgetStatus(req.user._id, resolveToday(req.query.today)));
   } catch (error) {
     next(error);
   }
@@ -85,8 +88,7 @@ const checkAffordability = async (req, res, next) => {
       throw new Error('Please enter a valid cost');
     }
 
-    const insight = await getAffordability(req.user._id, cost);
-    res.json(insight);
+    res.json(await getAffordability(req.user._id, cost, resolveToday(req.body.today)));
   } catch (error) {
     next(error);
   }

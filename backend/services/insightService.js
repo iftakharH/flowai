@@ -1,32 +1,23 @@
 const Transaction = require('../models/Transaction.js');
 const Budget = require('../models/Budget.js');
+const {
+  startOfUtcDay,
+  addDays,
+  startOfUtcMonth,
+  addMonths,
+  monthRange,
+  daysInUtcMonth,
+} = require('../utils/dates.js');
 
-const monthRange = (year, month) => ({
-  start: new Date(year, month, 1),
-  end: new Date(year, month + 1, 0, 23, 59, 59, 999),
-});
+const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-// Server's UTC offset formatted for Mongo `$dateToString` timezone, so that
-// bucketed dates match server-local time (the same timezone the rest of the
-// app uses for "today", "this month", etc.).
-const serverTimezoneOffset = () => {
-  const offsetMinutes = -new Date().getTimezoneOffset();
-  const sign = offsetMinutes >= 0 ? '+' : '-';
-  const abs = Math.abs(offsetMinutes);
-  const hours = String(Math.floor(abs / 60)).padStart(2, '0');
-  const minutes = String(abs % 60).padStart(2, '0');
-  return `${sign}${hours}:${minutes}`;
-};
-
-const pad = (n) => String(n).padStart(2, '0');
-const dayKey = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-const monthKey = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}`;
-
-// Single aggregation instead of loading every document into memory.
-const getSummary = async (userId) => {
-  const now = new Date();
-  const cur = monthRange(now.getFullYear(), now.getMonth());
-  const last = monthRange(now.getFullYear(), now.getMonth() - 1);
+// All-time totals plus this-month and last-month slices. `today` is UTC
+// midnight of the user's local calendar date.
+const getSummary = async (userId, todayInput) => {
+  const today = startOfUtcDay(todayInput);
+  const current = monthRange(today);
+  const last = monthRange(addMonths(today, -1));
 
   const [result] = await Transaction.aggregate([
     { $match: { user: userId } },
@@ -37,15 +28,45 @@ const getSummary = async (userId) => {
         totalIncome: { $sum: { $cond: [{ $eq: ['$type', 'income'] }, '$amount', 0] } },
         totalExpense: { $sum: { $cond: [{ $eq: ['$type', 'expense'] }, '$amount', 0] } },
         monthIncome: {
-          $sum: { $cond: [{ $and: [{ $eq: ['$type', 'income'] }, { $gte: ['$date', cur.start] }] }, '$amount', 0] },
+          $sum: {
+            $cond: [
+              {
+                $and: [
+                  { $eq: ['$type', 'income'] },
+                  { $gte: ['$date', current.start] },
+                  { $lt: ['$date', current.end] },
+                ],
+              },
+              '$amount',
+              0,
+            ],
+          },
         },
         monthExpense: {
-          $sum: { $cond: [{ $and: [{ $eq: ['$type', 'expense'] }, { $gte: ['$date', cur.start] }] }, '$amount', 0] },
+          $sum: {
+            $cond: [
+              {
+                $and: [
+                  { $eq: ['$type', 'expense'] },
+                  { $gte: ['$date', current.start] },
+                  { $lt: ['$date', current.end] },
+                ],
+              },
+              '$amount',
+              0,
+            ],
+          },
         },
         lastMonthIncome: {
           $sum: {
             $cond: [
-              { $and: [{ $eq: ['$type', 'income'] }, { $gte: ['$date', last.start] }, { $lt: ['$date', cur.start] }] },
+              {
+                $and: [
+                  { $eq: ['$type', 'income'] },
+                  { $gte: ['$date', last.start] },
+                  { $lt: ['$date', last.end] },
+                ],
+              },
               '$amount',
               0,
             ],
@@ -54,7 +75,13 @@ const getSummary = async (userId) => {
         lastMonthExpense: {
           $sum: {
             $cond: [
-              { $and: [{ $eq: ['$type', 'expense'] }, { $gte: ['$date', last.start] }, { $lt: ['$date', cur.start] }] },
+              {
+                $and: [
+                  { $eq: ['$type', 'expense'] },
+                  { $gte: ['$date', last.start] },
+                  { $lt: ['$date', last.end] },
+                ],
+              },
               '$amount',
               0,
             ],
@@ -64,16 +91,18 @@ const getSummary = async (userId) => {
     },
   ]);
 
-  const totalIncome = result?.totalIncome || 0;
-  const totalExpense = result?.totalExpense || 0;
-
-  // Top expense category for the current month.
-  const [topCat] = await Transaction.aggregate([
-    { $match: { user: userId, type: 'expense', date: { $gte: cur.start } } },
+  // Top categories for the current month (drives the dashboard spending mix).
+  const monthCategories = await Transaction.aggregate([
+    { $match: { user: userId, type: 'expense', date: { $gte: current.start, $lt: current.end } } },
     { $group: { _id: '$category', total: { $sum: '$amount' } } },
     { $sort: { total: -1 } },
-    { $limit: 1 },
+    { $limit: 6 },
   ]);
+
+  const topCat = monthCategories[0];
+
+  const totalIncome = result?.totalIncome || 0;
+  const totalExpense = result?.totalExpense || 0;
 
   return {
     totalIncome,
@@ -85,17 +114,19 @@ const getSummary = async (userId) => {
     lastMonthExpense: result?.lastMonthExpense || 0,
     totalTransactions: result?.count || 0,
     topCategory: topCat ? { name: topCat._id, amount: topCat.total } : null,
+    monthCategories: monthCategories.map((item) => ({ name: item._id, amount: item.total })),
   };
 };
 
-// Chart-ready series: last 7 days (daily) and last 6 months (monthly).
-const getWeeklyRecap = async (userId) => {
-  const now = new Date();
-  const currentStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
-  const previousStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 13);
+// Last 7 days (including today) compared with the 7 days before that.
+const getWeeklyRecap = async (userId, todayInput) => {
+  const today = startOfUtcDay(todayInput);
+  const currentStart = addDays(today, -6);
+  const previousStart = addDays(today, -13);
+  const end = addDays(today, 1);
 
   const rows = await Transaction.aggregate([
-    { $match: { user: userId, date: { $gte: previousStart, $lte: now } } },
+    { $match: { user: userId, date: { $gte: previousStart, $lt: end } } },
     {
       $group: {
         _id: {
@@ -138,16 +169,20 @@ const getWeeklyRecap = async (userId) => {
     currentIncome,
     transactionCount,
     topCategory: topCategory ? { name: topCategory[0], amount: topCategory[1] } : null,
-    range: { start: currentStart, end: now },
+    range: { start: currentStart, end },
   };
 };
 
-const getFlowSeries = async (userId) => {
-  const now = new Date();
-  const tz = serverTimezoneOffset();
-
-  const sevenDaysAgo = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
-  const sixMonthsAgoStart = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+// Chart-ready series: last 7 days (daily) and last 6 months including the
+// current one (monthly). Buckets use UTC dates so labels always match the
+// calendar date the user entered.
+const getFlowSeries = async (userId, todayInput) => {
+  const today = startOfUtcDay(todayInput);
+  const dailyStart = addDays(today, -6);
+  const dailyEnd = addDays(today, 1);
+  const currentMonth = startOfUtcMonth(today);
+  const monthlyStart = addMonths(currentMonth, -5);
+  const monthlyEnd = addMonths(currentMonth, 1);
 
   const groupStage = {
     income: { $sum: { $cond: [{ $eq: ['$type', 'income'] }, '$amount', 0] } },
@@ -156,19 +191,19 @@ const getFlowSeries = async (userId) => {
 
   const [dailyRows, monthlyRows] = await Promise.all([
     Transaction.aggregate([
-      { $match: { user: userId, date: { $gte: sevenDaysAgo, $lte: now } } },
+      { $match: { user: userId, date: { $gte: dailyStart, $lt: dailyEnd } } },
       {
         $group: {
-          _id: { $dateToString: { format: '%Y-%m-%d', date: '$date', timezone: tz } },
+          _id: { $dateToString: { format: '%Y-%m-%d', date: '$date' } },
           ...groupStage,
         },
       },
     ]),
     Transaction.aggregate([
-      { $match: { user: userId, date: { $gte: sixMonthsAgoStart, $lte: now } } },
+      { $match: { user: userId, date: { $gte: monthlyStart, $lt: monthlyEnd } } },
       {
         $group: {
-          _id: { $dateToString: { format: '%Y-%m', date: '$date', timezone: tz } },
+          _id: { $dateToString: { format: '%Y-%m', date: '$date' } },
           ...groupStage,
         },
       },
@@ -176,25 +211,28 @@ const getFlowSeries = async (userId) => {
   ]);
 
   const dailyMap = new Map(dailyRows.map((row) => [row._id, row]));
-  const monthlyMap = new Map(monthlyRows.map((row) => [row._id, row]));
 
   const daily = [];
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
-    const row = dailyMap.get(dayKey(d)) || { income: 0, expense: 0 };
+  for (let i = 6; i >= 0; i -= 1) {
+    const day = addDays(today, -i);
+    const key = day.toISOString().slice(0, 10);
+    const row = dailyMap.get(key) || { income: 0, expense: 0 };
     daily.push({
-      label: d.toLocaleDateString('en-US', { weekday: 'short' }),
+      date: key,
+      label: WEEKDAY_LABELS[day.getUTCDay()],
       income: row.income,
       expense: row.expense,
     });
   }
 
   const monthly = [];
-  for (let i = 5; i >= 0; i--) {
-    const m = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    const row = monthlyMap.get(monthKey(m)) || { income: 0, expense: 0 };
+  for (let i = 5; i >= 0; i -= 1) {
+    const month = addMonths(currentMonth, -i);
+    const key = month.toISOString().slice(0, 7);
+    const row = monthlyRows.find((item) => item._id === key) || { income: 0, expense: 0 };
     monthly.push({
-      label: m.toLocaleDateString('en-US', { month: 'short' }),
+      month: key,
+      label: MONTH_LABELS[month.getUTCMonth()],
       income: row.income,
       expense: row.expense,
     });
@@ -204,18 +242,13 @@ const getFlowSeries = async (userId) => {
 };
 
 // Compares stored budgets against month-to-date spending.
-const getBudgetStatus = async (userId) => {
-  const { start, end } = monthRange(new Date().getFullYear(), new Date().getMonth());
-  const budgets = await Budget.find({ user: userId });
+const getBudgetStatus = async (userId, todayInput) => {
+  const today = startOfUtcDay(todayInput);
+  const { start, end } = monthRange(today);
+  const budgets = await Budget.find({ user: userId }).lean();
 
   const spentByCategory = await Transaction.aggregate([
-    {
-      $match: {
-        user: userId,
-        type: 'expense',
-        date: { $gte: start, $lte: end },
-      },
-    },
+    { $match: { user: userId, type: 'expense', date: { $gte: start, $lt: end } } },
     { $group: { _id: '$category', spent: { $sum: '$amount' } } },
   ]);
 
@@ -223,10 +256,9 @@ const getBudgetStatus = async (userId) => {
   const totalSpent = [...categorySpend.values()].reduce((sum, value) => sum + value, 0);
 
   const tracked = budgets.map((budget) => {
-    const spent =
-      budget.type === 'overall'
-        ? totalSpent
-        : categorySpend.get(budget.category) || 0;
+    const spent = budget.type === 'overall'
+      ? totalSpent
+      : categorySpend.get(budget.category) || 0;
 
     const remaining = budget.amount - spent;
 
@@ -250,17 +282,18 @@ const getBudgetStatus = async (userId) => {
   };
 };
 
-const getAffordability = async (userId, cost) => {
-  const now = new Date();
-  const { start, end } = monthRange(now.getFullYear(), now.getMonth());
+const getAffordability = async (userId, cost, todayInput) => {
+  const today = startOfUtcDay(todayInput);
+  const { start } = monthRange(today);
+  const spentEnd = addDays(today, 1);
 
-  // Total spent this month so far.
+  // Total spent this month so far (future-dated entries are excluded).
   const currentMonthExpenses = await Transaction.aggregate([
     {
       $match: {
         user: userId,
         type: 'expense',
-        date: { $gte: start, $lte: end },
+        date: { $gte: start, $lt: spentEnd },
       },
     },
     { $group: { _id: null, total: { $sum: '$amount' } } },
@@ -268,11 +301,11 @@ const getAffordability = async (userId, cost) => {
 
   const spentSoFar = currentMonthExpenses.length ? currentMonthExpenses[0].total : 0;
 
-  const summary = await getSummary(userId);
+  const summary = await getSummary(userId, today);
   const currentBalance = summary.remainingBalance;
 
-  const daysInMonth = end.getDate();
-  const daysPassed = now.getDate();
+  const daysInMonth = daysInUtcMonth(today);
+  const daysPassed = today.getUTCDate();
   const daysLeft = daysInMonth - daysPassed + 1; // including today
 
   const dailyAverageSpent = daysPassed > 1 ? spentSoFar / daysPassed : spentSoFar;

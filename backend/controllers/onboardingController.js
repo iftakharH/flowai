@@ -1,19 +1,15 @@
 const { insertManyTransactions } = require('../services/transactionService.js');
 const { getSummary } = require('../services/insightService.js');
 const { publicProfile } = require('../services/profileService.js');
-
-const monthStart = () => {
-  const date = new Date();
-  date.setDate(1);
-  date.setHours(0, 0, 0, 0);
-  return date;
-};
+const { parseDateOnly, startOfUtcMonth } = require('../utils/dates.js');
 
 const completeOnboarding = async (req, res, next) => {
   try {
     const profile = req.profile;
+    const today = parseDateOnly(req.body.today);
+
     if (profile.onboardingCompleted) {
-      return res.json({ alreadyCompleted: true, summary: await getSummary(req.user._id) });
+      return res.json({ alreadyCompleted: true, summary: await getSummary(req.user._id, today) });
     }
 
     const { goal, monthlyIncome, firstExpense } = req.body;
@@ -22,7 +18,7 @@ const completeOnboarding = async (req, res, next) => {
       type: 'income',
       category: 'Income',
       note: 'Income for this month',
-      date: monthStart(),
+      date: startOfUtcMonth(today),
     }];
 
     if (firstExpense) {
@@ -31,7 +27,7 @@ const completeOnboarding = async (req, res, next) => {
         type: 'expense',
         category: firstExpense.category,
         note: firstExpense.note || 'First tracked expense',
-        date: firstExpense.date ? new Date(firstExpense.date) : new Date(),
+        date: parseDateOnly(firstExpense.date, today),
       });
     }
 
@@ -43,7 +39,7 @@ const completeOnboarding = async (req, res, next) => {
 
     return res.status(201).json({
       profile: publicProfile(profile),
-      summary: await getSummary(req.user._id),
+      summary: await getSummary(req.user._id, today),
     });
   } catch (error) {
     return next(error);
