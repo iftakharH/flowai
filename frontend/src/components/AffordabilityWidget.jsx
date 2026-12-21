@@ -4,6 +4,7 @@ import { Activity, AlertTriangle, CheckCircle2, Loader2, XCircle } from 'lucide-
 import { Button } from './ui/Button';
 import { Input } from './ui/Input';
 import { formatCurrency } from '../utils/format';
+import { localDateOnly } from '../utils/date';
 
 const AffordabilityWidget = () => {
   const [cost, setCost] = useState('');
@@ -18,7 +19,7 @@ const AffordabilityWidget = () => {
     setLoading(true);
     setError('');
     try {
-      const { data } = await api.post('/insights/affordability', { cost: Number(cost) });
+      const { data } = await api.post('/insights/affordability', { cost: Number(cost), today: localDateOnly() });
       setInsight(data);
     } catch (err) {
       setError(err.response?.data?.message || 'The purchase could not be checked.');
@@ -72,7 +73,7 @@ const AffordabilityWidget = () => {
       {error && <p className="error-message mt-4">{error}</p>}
 
       {insight && !error && (
-        <div className={`decision-panel ${status.className}`}>
+        <div className={`decision-panel decision-enter ${status.className}`}>
           <div className="flex items-start gap-3">
             <StatusIcon size={21} className="mt-0.5 shrink-0" />
             <div>

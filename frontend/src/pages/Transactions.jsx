@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Activity, ArrowDownRight, ArrowUpRight, FileDown, Filter, Loader2, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
-import { format } from 'date-fns';
+import { Activity, ArrowDownRight, ArrowUpRight, Check, FileDown, Filter, Loader2, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import AppLayout from '../components/AppLayout';
@@ -9,16 +8,10 @@ import api from '../services/api';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { formatCurrency } from '../utils/format';
+import { formatDateOnly, toDateInputValue } from '../utils/date';
 import { Skeleton } from '../components/ui/Skeleton';
 
 const PAGE_SIZE = 50;
-
-const toDateInput = (value) => {
-  if (!value) return '';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-};
 
 const Transactions = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -42,6 +35,9 @@ const Transactions = () => {
   const [category, setCategory] = useState('');
   const [date, setDate] = useState('');
   const [note, setNote] = useState('');
+  const [accountId, setAccountId] = useState('');
+  const [accounts, setAccounts] = useState([]);
+  const [confirmId, setConfirmId] = useState('');
 
   const buildParams = (pageNumber) => {
     const params = { limit: PAGE_SIZE, page: pageNumber };
@@ -71,6 +67,10 @@ const Transactions = () => {
 
   useEffect(() => {
     fetchTransactions(true);
+    // Accounts are a Pro feature; free users get a 402/404 and simply see no selector.
+    api.get('/accounts')
+      .then(({ data }) => setAccounts(Array.isArray(data) ? data : []))
+      .catch(() => setAccounts([]));
     // The initial fetch should not re-run when filter state changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -89,6 +89,7 @@ const Transactions = () => {
     setCategory('');
     setDate('');
     setNote('');
+    setAccountId('');
     setIsModalOpen(true);
   };
 
@@ -97,8 +98,9 @@ const Transactions = () => {
     setAmount(String(transaction.amount));
     setType(transaction.type);
     setCategory(transaction.category);
-    setDate(toDateInput(transaction.date));
+    setDate(toDateInputValue(transaction.date));
     setNote(transaction.note || '');
+    setAccountId(transaction.accountId || '');
     setIsModalOpen(true);
   };
 
@@ -113,6 +115,7 @@ const Transactions = () => {
     try {
       const payload = { amount: Number(amount), type, category, note };
       if (date) payload.date = date;
+      if (accounts.length) payload.accountId = accountId;
       if (editing) {
         await api.put(`/transactions/${editing._id}`, payload);
         toast.success('Entry updated');
@@ -132,6 +135,7 @@ const Transactions = () => {
   const handleDelete = async (id) => {
     try {
       await api.delete(`/transactions/${id}`);
+      setConfirmId('');
       toast.success('Entry removed');
       await fetchTransactions(true);
     } catch {
@@ -205,12 +209,21 @@ const Transactions = () => {
               <div className={`transaction-type ${transaction.type === 'income' ? 'transaction-income' : 'transaction-expense'}`}>
                 {transaction.type === 'income' ? <ArrowUpRight size={18} /> : <ArrowDownRight size={18} />}
               </div>
-              <div className="transaction-date"><strong>{format(new Date(transaction.date), 'dd')}</strong><span>{format(new Date(transaction.date), 'MMM yy')}</span></div>
+              <div className="transaction-date"><strong>{formatDateOnly(transaction.date, { day: '2-digit' })}</strong><span>{formatDateOnly(transaction.date, { month: 'short', year: '2-digit' })}</span></div>
               <div className="transaction-copy"><h2>{transaction.category}</h2><p>{transaction.note || 'No note added'}</p></div>
               <div className={`transaction-amount ${transaction.type === 'income' ? 'status-positive' : 'status-negative'}`}>{transaction.type === 'income' ? '+' : '-'}{formatCurrency(transaction.amount)}</div>
               <div className="transaction-actions">
-                <button type="button" className="icon-button" onClick={() => openEdit(transaction)} title="Edit entry" aria-label="Edit entry"><Pencil size={16} /></button>
-                <button type="button" className="icon-button" onClick={() => handleDelete(transaction._id)} title="Delete entry" aria-label="Delete entry"><Trash2 size={16} /></button>
+                {confirmId === transaction._id ? (
+                  <>
+                    <button type="button" className="icon-button text-[#a6573c]" onClick={() => handleDelete(transaction._id)} title="Confirm delete" aria-label="Confirm delete entry"><Check size={16} /></button>
+                    <button type="button" className="icon-button" onClick={() => setConfirmId('')} title="Cancel" aria-label="Cancel delete"><X size={16} /></button>
+                  </>
+                ) : (
+                  <>
+                    <button type="button" className="icon-button" onClick={() => openEdit(transaction)} title="Edit entry" aria-label="Edit entry"><Pencil size={16} /></button>
+                    <button type="button" className="icon-button" onClick={() => setConfirmId(transaction._id)} title="Delete entry" aria-label="Delete entry"><Trash2 size={16} /></button>
+                  </>
+                )}
               </div>
             </article>
           ))}
@@ -230,6 +243,15 @@ const Transactions = () => {
               <div className="segmented-control"><button type="button" className={type === 'expense' ? 'segmented-active' : ''} onClick={() => setType('expense')}>Expense</button><button type="button" className={type === 'income' ? 'segmented-active' : ''} onClick={() => setType('income')}>Income</button></div>
               <div className="modal-form-grid"><div><label className="field-label" htmlFor="entry-amount">Amount</label><Input id="entry-amount" type="number" required min="0.01" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0.00" icon={<span>$</span>} /></div><div><label className="field-label" htmlFor="entry-category">Category</label><Input id="entry-category" required value={category} onChange={(event) => setCategory(event.target.value)} placeholder="Rent, groceries..." /></div></div>
               <div><label className="field-label" htmlFor="entry-date">Date</label><Input id="entry-date" type="date" value={date} onChange={(event) => setDate(event.target.value)} /></div>
+              {accounts.length > 0 && (
+                <div>
+                  <label className="field-label" htmlFor="entry-account">Account</label>
+                  <select id="entry-account" className="field-control" value={accountId} onChange={(event) => setAccountId(event.target.value)}>
+                    <option value="">No account</option>
+                    {accounts.map((account) => <option key={account._id} value={account._id}>{account.name}</option>)}
+                  </select>
+                </div>
+              )}
               <div><label className="field-label" htmlFor="entry-note">Note</label><Input id="entry-note" value={note} onChange={(event) => setNote(event.target.value)} placeholder="Optional note" /></div>
               <Button type="submit" disabled={saving} className="mt-2 w-full">{saving ? <Loader2 size={17} className="animate-spin" /> : editing ? 'Save changes' : 'Add entry'}</Button>
             </form>

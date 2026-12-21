@@ -14,13 +14,9 @@ import ProGate from '../components/ProGate';
 import api from '../services/api';
 import useSettings from '../context/useSettings';
 import { formatCurrency } from '../utils/format';
+import { formatDateOnly } from '../utils/date';
 
-const formatDate = (value) => {
-  if (!value) return 'Unknown';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return 'Unknown';
-  return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(date);
-};
+const formatDate = (value) => formatDateOnly(value) || 'Unknown';
 
 const confidenceCopy = {
   high: 'High confidence',

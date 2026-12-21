@@ -84,7 +84,7 @@ const Onboarding = () => {
     setSaving(true);
     setError('');
     try {
-      const payload = { goal, monthlyIncome: Number(income) };
+      const payload = { goal, monthlyIncome: Number(income), today: todayInput() };
       if (withExpense) {
         payload.firstExpense = {
           amount: Number(expenseAmount),

@@ -36,10 +36,14 @@ const NotFound = lazy(() => import('./pages/NotFound'));
 
 // ─── Loading Screen ─────────────────────────────────────────────────────────
 const LoadingScreen = () => (
-  <div className="loading-screen">
-    <div className="flex flex-col items-center gap-4">
-      <div className="loading-mark"><Loader2 className="animate-spin" size={20} /></div>
-      <p className="m-0 text-sm font-medium text-[var(--muted)]">Opening your overview</p>
+  <div className="loading-screen" role="status" aria-live="polite">
+    <div className="loading-stack">
+      <div className="loading-orbit">
+        <span className="loading-ring" />
+        <span className="loading-mark"><Loader2 className="animate-spin" size={20} /></span>
+      </div>
+      <p className="loading-title">Opening your overview</p>
+      <div className="loading-bar" aria-hidden="true"><span /></div>
     </div>
   </div>
 );
