@@ -1,0 +1,19 @@
+name: Keep API warm
+
+# The free Render web service sleeps after ~15 minutes of inactivity, which
+# makes the first request after a pause slow. A lightweight GET every 10
+# minutes keeps the API responsive at no cost (public repo, no secrets used).
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping health endpoint
+        run: curl -fsS --max-time 45 https://flowai-gj2w.onrender.com/api/health

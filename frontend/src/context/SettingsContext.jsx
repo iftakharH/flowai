@@ -4,22 +4,27 @@ import useAuthContext from './useAuthContext';
 import { defaultSettings, SettingsContext } from './settingsStore';
 
 export const SettingsProvider = ({ children }) => {
-  const { isSignedIn } = useAuthContext();
+  const { isSignedIn, user } = useAuthContext();
+  const uid = user?.uid || '';
   const [settings, setSettings] = useState(defaultSettings);
-  const visibleSettings = isSignedIn ? settings : defaultSettings;
+  const [loadedUid, setLoadedUid] = useState(null);
 
   useEffect(() => {
-    if (!isSignedIn) {
-      return undefined;
-    }
+    if (!isSignedIn) return undefined;
 
     let active = true;
     api.get('/settings')
       .then(({ data }) => { if (active) setSettings({ ...defaultSettings, ...data }); })
       .catch((error) => console.error('FlowAI: failed to load settings', error))
+      .finally(() => { if (active) setLoadedUid(uid); });
 
     return () => { active = false; };
-  }, [isSignedIn]);
+  }, [isSignedIn, uid]);
+
+  // Settings are ready when the latest signed-in user's fetch has finished.
+  // Public pages never wait.
+  const loading = isSignedIn && loadedUid !== uid;
+  const visibleSettings = isSignedIn ? settings : defaultSettings;
 
   useEffect(() => {
     const root = document.documentElement;
@@ -35,6 +40,9 @@ export const SettingsProvider = ({ children }) => {
     return data;
   };
 
-  const value = useMemo(() => ({ settings: visibleSettings, loading: false, saveSettings, setSettings }), [visibleSettings]);
+  const value = useMemo(
+    () => ({ settings: visibleSettings, loading, saveSettings, setSettings }),
+    [visibleSettings, loading],
+  );
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
 };

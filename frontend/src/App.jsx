@@ -55,9 +55,11 @@ const PageWrapper = ({ children }) => (
 function AnimatedRoutes() {
   const location = useLocation();
   const { loading, isSignedIn } = useAuthContext();
-  const { settings } = useSettings();
+  const { settings, loading: settingsLoading } = useSettings();
 
-  if (loading) {
+  // Wait for the signed-in user's settings before choosing a route so new
+  // accounts go straight to onboarding and returning users never flash it.
+  if (loading || (isSignedIn && settingsLoading)) {
     return <LoadingScreen />;
   }
 
